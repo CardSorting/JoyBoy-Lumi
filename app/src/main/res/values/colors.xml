@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="dmg_chassis">#D8D3C8</color>
+    <color name="dmg_chassis_dark">#BDB7A9</color>
+    <color name="dmg_bezel">#6B6976</color>
+    <color name="dmg_screen_bg">#8BAC0F</color>
+    <color name="dmg_screen_dark">#0F380F</color>
+    <color name="dmg_button_burgundy">#8B1D43</color>
+    <color name="dmg_button_dark">#5C132C</color>
+    <color name="dmg_dpad_dark">#2B2B2B</color>
+    <color name="dmg_text_blue">#30227B</color>
+    <color name="dmg_accent_red">#D62828</color>
+</resources>

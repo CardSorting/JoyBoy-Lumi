@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">LUMI-JOY</string>
+    <string name="console_title">LUMI-JOY GAME SYSTEM</string>
+    <string name="voice_prompt_hint">Speak to create or modify game...</string>
+    <string name="tab_play">PLAY</string>
+    <string name="tab_create">VOICE STUDIO</string>
+    <string name="tab_shelf">CARTRIDGES</string>
+    <string name="tab_tuning">TUNING DECK</string>
+</resources>
