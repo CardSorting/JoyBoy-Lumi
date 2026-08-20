@@ -9,12 +9,9 @@ import android.webkit.WebViewClient
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -40,17 +37,11 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.lumi.joy.bridge.GameBoyJsBridge
 import com.lumi.joy.model.Cartridge
 import com.lumi.joy.ui.theme.DmgAccentRed
-import com.lumi.joy.ui.theme.DmgBezel
 import com.lumi.joy.ui.theme.DmgScreenGreen
 
 /**
- * Full-Sized Authentic GameBoy Screen View & Bezel.
- * Maximizes screen display area to fill the upper console deck:
- * - Slim authentic bezel margins
- * - Edge-to-edge high resolution LCD display
- * - Top dual magenta/navy accent stripes
- * - Glowing BATTERY LED indicator
- * - 60 FPS integer-scaled canvas with CRT scanline filter
+ * Full-Sized Authentic GameBoy Screen View.
+ * Fills the entire upper chassis area above the controls with full-bleed 60 FPS LCD display.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -61,182 +52,134 @@ fun RetroScreenView(
     modifier: Modifier = Modifier,
     onWebViewCreated: (WebView) -> Unit = {}
 ) {
+    // Outer Frame Enclosure
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(16.dp, RoundedCornerShape(bottomStart = 32.dp, topStart = 10.dp, topEnd = 10.dp, bottomEnd = 10.dp))
-            .clip(RoundedCornerShape(bottomStart = 32.dp, topStart = 10.dp, topEnd = 10.dp, bottomEnd = 10.dp))
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(Color(0xFF72707C), DmgBezel, Color(0xFF585660))
-                )
-            )
-            .border(2.dp, Color(0xFF42404A), RoundedCornerShape(bottomStart = 32.dp, topStart = 10.dp, topEnd = 10.dp, bottomEnd = 10.dp))
-            .padding(top = 6.dp, bottom = 8.dp, start = 8.dp, end = 8.dp)
+            .shadow(16.dp, RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color(0xFF222226))
+            .border(3.dp, Color(0xFF18181C), RoundedCornerShape(10.dp))
+            .padding(4.dp)
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally
+        // Inner Game LCD Screen (Fills 100% of the entire area)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape(6.dp))
+                .background(DmgScreenGreen)
+                .border(1.5.dp, Color(0xFF141418), RoundedCornerShape(6.dp))
         ) {
-            // Bezel Top Header (Slim Dual Accent Stripes & DOT MATRIX WITH STEREO SOUND)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                // Left Dual Stripes
-                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Box(modifier = Modifier.size(width = 32.dp, height = 2.5.dp).background(Color(0xFF8B1D43)))
-                    Box(modifier = Modifier.size(width = 32.dp, height = 2.5.dp).background(Color(0xFF30227B)))
-                }
+            // Sandboxed WebView Game Runtime (Edge-to-Edge 100% Fill)
+            AndroidView(
+                factory = { ctx ->
+                    WebView(ctx).apply {
+                        layoutParams = ViewGroup.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        )
+                        settings.apply {
+                            javaScriptEnabled = true
+                            domStorageEnabled = true
+                            allowFileAccess = false
+                            allowContentAccess = false
+                            setSupportZoom(false)
+                            cacheMode = WebSettings.LOAD_NO_CACHE
+                        }
+                        addJavascriptInterface(jsBridge, "AndroidBridge")
+                        webViewClient = object : WebViewClient() {
+                            override fun onPageFinished(view: WebView?, url: String?) {
+                                super.onPageFinished(view, url)
+                            }
+                        }
+                        webChromeClient = WebChromeClient()
+                        onWebViewCreated(this)
+                    }
+                },
+                update = { webView ->
+                    activeCartridge?.let { cart ->
+                        jsBridge.setActiveCartridgeId(cart.id)
+                        webView.loadDataWithBaseURL(
+                            "https://sandbox.lumi.local/",
+                            cart.htmlPayload,
+                            "text/html",
+                            "UTF-8",
+                            null
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
+            )
 
-                Text(
-                    text = "DOT MATRIX WITH STEREO SOUND",
-                    color = Color(0xFFD6D3DF),
-                    fontSize = 7.5.sp,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.6.sp
-                )
-
-                // Right Dual Stripes
-                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Box(modifier = Modifier.size(width = 32.dp, height = 2.5.dp).background(Color(0xFF8B1D43)))
-                    Box(modifier = Modifier.size(width = 32.dp, height = 2.5.dp).background(Color(0xFF30227B)))
+            // Optional CRT Scanline / Dot-Matrix Grid Filter Overlay
+            if (showCrtScanlines) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val h = size.height
+                    val w = size.width
+                    for (y in 0 until h.toInt() step 3) {
+                        drawLine(
+                            color = Color(0x18000000),
+                            start = Offset(0f, y.toFloat()),
+                            end = Offset(w, y.toFloat()),
+                            strokeWidth = 1f
+                        )
+                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
-
-            // Main Display Screen Area (Fills entire remaining bezel height)
+            // Floating Top Header Bar (Subtle Authentic Overlay)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f)
-                    .padding(horizontal = 2.dp),
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Slim Battery Indicator on Left
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(end = 6.dp)
-                ) {
+                // Red Battery LED Dot
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
-                            .size(9.dp)
+                            .size(7.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF240D12))
-                            .padding(1.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(7.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    Brush.radialGradient(
-                                        colors = listOf(Color(0xFFFF4D4D), DmgAccentRed, Color(0xFF800000))
-                                    )
-                                )
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(2.dp))
+                            .background(DmgAccentRed)
+                            .shadow(4.dp, CircleShape)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = "BATTERY",
-                        color = Color(0xFFC0BCC9),
-                        fontSize = 5.sp,
+                        color = Color(0x99000000),
+                        fontSize = 6.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold
                     )
                 }
 
-                // Maximized Game Display Screen
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .shadow(8.dp, RoundedCornerShape(4.dp))
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(DmgScreenGreen)
-                        .border(2.dp, Color(0xFF1E1E22), RoundedCornerShape(4.dp))
-                ) {
-                    // Sandboxed WebView Game Runtime
-                    AndroidView(
-                        factory = { ctx ->
-                            WebView(ctx).apply {
-                                layoutParams = ViewGroup.LayoutParams(
-                                    ViewGroup.LayoutParams.MATCH_PARENT,
-                                    ViewGroup.LayoutParams.MATCH_PARENT
-                                )
-                                settings.apply {
-                                    javaScriptEnabled = true
-                                    domStorageEnabled = true
-                                    allowFileAccess = false
-                                    allowContentAccess = false
-                                    setSupportZoom(false)
-                                    cacheMode = WebSettings.LOAD_NO_CACHE
-                                }
-                                addJavascriptInterface(jsBridge, "AndroidBridge")
-                                webViewClient = object : WebViewClient() {
-                                    override fun onPageFinished(view: WebView?, url: String?) {
-                                        super.onPageFinished(view, url)
-                                    }
-                                }
-                                webChromeClient = WebChromeClient()
-                                onWebViewCreated(this)
-                            }
-                        },
-                        update = { webView ->
-                            activeCartridge?.let { cart ->
-                                jsBridge.setActiveCartridgeId(cart.id)
-                                webView.loadDataWithBaseURL(
-                                    "https://sandbox.lumi.local/",
-                                    cart.htmlPayload,
-                                    "text/html",
-                                    "UTF-8",
-                                    null
-                                )
-                            }
-                        },
-                        modifier = Modifier.fillMaxSize()
-                    )
+                // Dot Matrix Label
+                Text(
+                    text = "DOT MATRIX DISPLAY",
+                    color = Color(0x66000000),
+                    fontSize = 6.5.sp,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold
+                )
+            }
 
-                    // Optional CRT Scanline / Dot-Matrix Grid Filter Overlay
-                    if (showCrtScanlines) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val h = size.height
-                            val w = size.width
-                            for (y in 0 until h.toInt() step 3) {
-                                drawLine(
-                                    color = Color(0x18000000),
-                                    start = Offset(0f, y.toFloat()),
-                                    end = Offset(w, y.toFloat()),
-                                    strokeWidth = 1f
-                                )
-                            }
-                        }
-                    }
-
-                    // Inner Glass Lens Reflection Highlight
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val w = size.width
-                        val h = size.height
-                        drawLine(
-                            color = Color(0x18FFFFFF),
-                            start = Offset(0f, 0f),
-                            end = Offset(w * 0.8f, 0f),
-                            strokeWidth = 2f
-                        )
-                        drawLine(
-                            color = Color(0x10FFFFFF),
-                            start = Offset(0f, 0f),
-                            end = Offset(0f, h * 0.8f),
-                            strokeWidth = 2f
-                        )
-                    }
-                }
+            // Inner Glass Lens Reflection Highlight
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                drawLine(
+                    color = Color(0x15FFFFFF),
+                    start = Offset(0f, 0f),
+                    end = Offset(w * 0.85f, 0f),
+                    strokeWidth = 2f
+                )
+                drawLine(
+                    color = Color(0x0EFFFFFF),
+                    start = Offset(0f, 0f),
+                    end = Offset(0f, h * 0.85f),
+                    strokeWidth = 2f
+                )
             }
         }
     }
