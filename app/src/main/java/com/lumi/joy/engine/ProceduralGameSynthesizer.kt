@@ -8,7 +8,7 @@ import java.util.UUID
 /**
  * High-performance 8-bit Procedural Game Synthesizer for LUMI-JOY.
  * Creates self-contained, 60fps Game Boy games with zero external dependencies.
- * All games use the standard 160x144 internal resolution and are fully controllable via GameBoyJsBridge.
+ * All games use a dynamic retro resolution (VW=160, VH calculated dynamically to match the viewport aspect ratio with 1:1 square pixels).
  */
 class ProceduralGameSynthesizer {
 
@@ -58,14 +58,14 @@ class ProceduralGameSynthesizer {
             GameArchetype.PLATFORMER -> "Cyber Quest 89"
             GameArchetype.SPACE_SHOOTER -> "Space Defender"
             GameArchetype.DUNGEON_CRAWLER -> "Dungeon of Lumi"
-            GameArchetype.TURBO_RACING -> "Turbo Kart Turbo"
-            GameArchetype.ARCADE_ACTION -> "Neon Arena"
+            GameArchetype.TURBO_RACING -> "Turbo Kart Retro"
+            GameArchetype.ARCADE_ACTION -> "Neon Arena 8-Bit"
             GameArchetype.BRICK_BREAKER -> "Cyber Breakout"
             GameArchetype.PUZZLE_SNAKE -> "Pixel Snake 99"
         }
     }
 
-    // MARK: - HTML Templates with Embedded JS Game Engine & WebAudio
+    // MARK: - HTML Templates with Dynamic Retro Resolution & WebAudio
 
     private fun wrapHtml(title: String, palette: PaletteMode, gameJs: String): String {
         return """
@@ -78,30 +78,36 @@ class ProceduralGameSynthesizer {
     <style>
         ${palette.toCssVariables()}
         * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
-        body {
+        html, body {
             background-color: var(--gb-c0);
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            width: 100vw;
-            height: 100vh;
+            width: 100%;
+            height: 100%;
             overflow: hidden;
             font-family: monospace;
         }
         #gameCanvas {
+            display: block;
             image-rendering: pixelated;
             image-rendering: crisp-edges;
             background-color: var(--gb-c0);
-            width: 100%;
-            height: 100%;
-            object-fit: fill;
+            width: 100vw;
+            height: 100vh;
         }
     </style>
 </head>
 <body>
-    <canvas id="gameCanvas" width="160" height="144"></canvas>
+    <canvas id="gameCanvas"></canvas>
     <script>
-        // --- 1. Global GameBoy Bridge & Audio Engine ---
+        // --- 1. Viewport & Canvas Resolution Setup (1:1 Pixel Aspect Ratio) ---
+        const canvas = document.getElementById('gameCanvas');
+        const VW = 160;
+        const aspect = (window.innerHeight && window.innerWidth) ? (window.innerHeight / window.innerWidth) : 1.6;
+        const VH = Math.max(160, Math.round(VW * aspect));
+        canvas.width = VW;
+        canvas.height = VH;
+        const ctx = canvas.getContext('2d');
+
+        // --- 2. Global GameBoy Bridge & Audio Engine ---
         const keys = { up: false, down: false, left: false, right: false, a: false, b: false, start: false, select: false };
         let audioCtx = null;
         function getAudio() {
@@ -186,14 +192,13 @@ class ProceduralGameSynthesizer {
             if (e.key === 'Shift') keys.select = false;
         });
 
-        // Report runtime errors back to Android supervisor
         window.onerror = function(msg, url, line) {
             if (window.AndroidBridge && window.AndroidBridge.onRuntimeError) {
                 window.AndroidBridge.onRuntimeError(msg, line);
             }
         };
 
-        // --- 2. Active Cartridge Game Script ---
+        // --- 3. Active Cartridge Game Script ---
         $gameJs
     </script>
 </body>
@@ -204,41 +209,40 @@ class ProceduralGameSynthesizer {
     // MARK: - 1. Platformer Template
     private fun generatePlatformerHtml(title: String, prompt: String, palette: PaletteMode): String {
         val gameJs = """
-        const canvas = document.getElementById('gameCanvas');
-        const ctx = canvas.getContext('2d');
-
         const C0 = getComputedStyle(document.documentElement).getPropertyValue('--gb-c0').trim();
         const C1 = getComputedStyle(document.documentElement).getPropertyValue('--gb-c1').trim();
         const C2 = getComputedStyle(document.documentElement).getPropertyValue('--gb-c2').trim();
         const C3 = getComputedStyle(document.documentElement).getPropertyValue('--gb-c3').trim();
 
-        let state = 'PLAY'; // PLAY, GAMEOVER, VICTORY
+        let state = 'PLAY';
         let score = 0;
         let lives = 3;
         let speedMultiplier = 1.0;
-        let jumpPower = 4.2;
+        let jumpPower = 4.4;
         let hasDoubleJump = false;
         let jumpCount = 0;
 
-        const player = { x: 20, y: 100, w: 8, h: 10, vx: 0, vy: 0, grounded: false };
+        const player = { x: 20, y: VH - 36, w: 8, h: 10, vx: 0, vy: 0, grounded: false };
         const platforms = [
-            { x: 0, y: 130, w: 160, h: 14 },
-            { x: 40, y: 100, w: 36, h: 6 },
-            { x: 95, y: 75, w: 40, h: 6 },
-            { x: 25, y: 55, w: 32, h: 6 },
-            { x: 80, y: 35, w: 50, h: 6 }
+            { x: 0, y: VH - 16, w: VW, h: 16 },
+            { x: 30, y: VH - 50, w: 45, h: 6 },
+            { x: 90, y: VH - 85, w: 50, h: 6 },
+            { x: 25, y: VH - 125, w: 45, h: 6 },
+            { x: 85, y: VH - 165, w: 55, h: 6 },
+            { x: 35, y: VH - 205, w: 50, h: 6 }
         ];
 
         let gems = [
-            { x: 50, y: 88, collected: false },
-            { x: 110, y: 63, collected: false },
-            { x: 35, y: 43, collected: false },
-            { x: 100, y: 23, collected: false }
+            { x: 50, y: VH - 62, collected: false },
+            { x: 115, y: VH - 97, collected: false },
+            { x: 45, y: VH - 137, collected: false },
+            { x: 110, y: VH - 177, collected: false },
+            { x: 60, y: VH - 217, collected: false }
         ];
 
         let enemies = [
-            { x: 45, y: 92, w: 8, h: 8, vx: 0.6, minX: 40, maxX: 70 },
-            { x: 100, y: 67, w: 8, h: 8, vx: -0.7, minX: 95, maxX: 130 }
+            { x: 35, y: VH - 58, w: 8, h: 8, vx: 0.6, minX: 30, maxX: 70 },
+            { x: 95, y: VH - 93, w: 8, h: 8, vx: -0.7, minX: 90, maxX: 135 }
         ];
 
         let particles = [];
@@ -249,36 +253,42 @@ class ProceduralGameSynthesizer {
                 return;
             }
 
-            // Movement
-            if (keys.left) player.vx = -1.5 * speedMultiplier;
-            else if (keys.right) player.vx = 1.5 * speedMultiplier;
+            // Horizontal Move
+            if (keys.left) player.vx = -1.6 * speedMultiplier;
+            else if (keys.right) player.vx = 1.6 * speedMultiplier;
             else player.vx *= 0.7;
 
             // Jump
-            if (keys.a && !player.lastA) {
+            if ((keys.a || keys.up) && !player.jumpHeld) {
+                player.jumpHeld = true;
                 if (player.grounded) {
                     player.vy = -jumpPower;
                     player.grounded = false;
                     jumpCount = 1;
                     playChiptuneSound('jump');
-                } else if (hasDoubleJump && jumpCount < 2) {
+                } else if (hasDoubleJump && jumpCount === 1) {
                     player.vy = -jumpPower * 0.9;
                     jumpCount = 2;
                     playChiptuneSound('jump');
+                    spawnParticles(player.x + 4, player.y + 8);
                 }
             }
-            player.lastA = keys.a;
+            if (!keys.a && !keys.up) player.jumpHeld = false;
 
-            // Gravity
+            // Gravity & Physics
             player.vy += 0.22;
             player.x += player.vx;
             player.y += player.vy;
+
+            // Bounds
+            if (player.x < 0) player.x = 0;
+            if (player.x + player.w > VW) player.x = VW - player.w;
 
             // Platform Collision
             player.grounded = false;
             platforms.forEach(p => {
                 if (player.x + player.w > p.x && player.x < p.x + p.w &&
-                    player.y + player.h >= p.y && player.y + player.h <= p.y + 6 && player.vy >= 0) {
+                    player.y + player.h >= p.y && player.y + player.h <= p.y + 8 && player.vy >= 0) {
                     player.y = p.y - player.h;
                     player.vy = 0;
                     player.grounded = true;
@@ -286,16 +296,9 @@ class ProceduralGameSynthesizer {
                 }
             });
 
-            // Bounds
-            if (player.x < 0) player.x = 0;
-            if (player.x > 152) player.x = 152;
-            if (player.y > 144) {
-                loseLife();
-            }
-
-            // Collect Gems
+            // Gem Pickups
             gems.forEach(g => {
-                if (!g.collected && Math.hypot(player.x + 4 - g.x, player.y + 5 - g.y) < 8) {
+                if (!g.collected && Math.hypot((player.x + 4) - g.x, (player.y + 5) - g.y) < 10) {
                     g.collected = true;
                     score += 100;
                     playChiptuneSound('coin');
@@ -308,12 +311,11 @@ class ProceduralGameSynthesizer {
                 e.x += e.vx;
                 if (e.x < e.minX || e.x > e.maxX) e.vx *= -1;
 
-                // Hit enemy
                 if (player.x + player.w > e.x && player.x < e.x + e.w &&
                     player.y + player.h > e.y && player.y < e.y + e.h) {
                     if (player.vy > 0 && player.y + player.h < e.y + 6) {
                         e.x = -999;
-                        player.vy = -3;
+                        player.vy = -3.2;
                         score += 200;
                         playChiptuneSound('hit');
                     } else {
@@ -333,7 +335,7 @@ class ProceduralGameSynthesizer {
             playChiptuneSound('hit');
             if (lives <= 0) state = 'GAMEOVER';
             else {
-                player.x = 20; player.y = 100; player.vx = 0; player.vy = 0;
+                player.x = 20; player.y = VH - 36; player.vx = 0; player.vy = 0;
             }
         }
 
@@ -347,14 +349,14 @@ class ProceduralGameSynthesizer {
             state = 'PLAY';
             lives = 3;
             score = 0;
-            player.x = 20; player.y = 100; player.vx = 0; player.vy = 0;
+            player.x = 20; player.y = VH - 36; player.vx = 0; player.vy = 0;
             gems.forEach(g => g.collected = false);
-            enemies[0].x = 45; enemies[1].x = 100;
+            enemies[0].x = 35; enemies[1].x = 95;
         }
 
         function draw() {
             ctx.fillStyle = C0;
-            ctx.fillRect(0, 0, 160, 144);
+            ctx.fillRect(0, 0, VW, VH);
 
             // Platforms
             ctx.fillStyle = C2;
@@ -390,7 +392,7 @@ class ProceduralGameSynthesizer {
             ctx.fillStyle = C3;
             ctx.fillRect(player.x, player.y, player.w, player.h);
             ctx.fillStyle = C1;
-            ctx.fillRect(player.x + 2, player.y + 2, 2, 2); // Eye
+            ctx.fillRect(player.x + 2, player.y + 2, 2, 2);
 
             // Particles
             ctx.fillStyle = C3;
@@ -403,21 +405,21 @@ class ProceduralGameSynthesizer {
             // HUD
             ctx.fillStyle = C3;
             ctx.font = '8px monospace';
-            ctx.fillText('SCORE:' + score, 4, 10);
-            ctx.fillText('HP:' + '♥'.repeat(lives), 115, 10);
+            ctx.fillText('SCORE:' + score, 4, 12);
+            ctx.fillText('HP:' + '♥'.repeat(lives), VW - 45, 12);
 
             if (state === 'GAMEOVER') {
                 ctx.fillStyle = C3;
-                ctx.fillRect(30, 50, 100, 44);
+                ctx.fillRect(25, VH/2 - 25, 110, 50);
                 ctx.fillStyle = C0;
-                ctx.fillText('GAME OVER', 48, 68);
-                ctx.fillText('PRESS (A)', 52, 82);
+                ctx.fillText('GAME OVER', 50, VH/2 - 5);
+                ctx.fillText('PRESS (A)', 53, VH/2 + 12);
             } else if (state === 'VICTORY') {
                 ctx.fillStyle = C3;
-                ctx.fillRect(30, 50, 100, 44);
+                ctx.fillRect(25, VH/2 - 25, 110, 50);
                 ctx.fillStyle = C0;
-                ctx.fillText('STAGE CLEAR!', 42, 68);
-                ctx.fillText('PRESS (A)', 52, 82);
+                ctx.fillText('STAGE CLEAR!', 42, VH/2 - 5);
+                ctx.fillText('PRESS (A)', 53, VH/2 + 12);
             }
         }
 
@@ -434,9 +436,6 @@ class ProceduralGameSynthesizer {
     // MARK: - 2. Space Shooter Template
     private fun generateSpaceShooterHtml(title: String, prompt: String, palette: PaletteMode): String {
         val gameJs = """
-        const canvas = document.getElementById('gameCanvas');
-        const ctx = canvas.getContext('2d');
-
         const C0 = getComputedStyle(document.documentElement).getPropertyValue('--gb-c0').trim();
         const C1 = getComputedStyle(document.documentElement).getPropertyValue('--gb-c1').trim();
         const C2 = getComputedStyle(document.documentElement).getPropertyValue('--gb-c2').trim();
@@ -445,10 +444,10 @@ class ProceduralGameSynthesizer {
         let state = 'PLAY';
         let score = 0;
         let lives = 3;
-        const player = { x: 76, y: 120, w: 10, h: 8, speed: 2.0 };
+        const player = { x: VW/2 - 5, y: VH - 30, w: 10, h: 8, speed: 2.0 };
         let lasers = [];
         let enemies = [];
-        let stars = Array.from({ length: 25 }, () => ({ x: Math.random() * 160, y: Math.random() * 144, speed: Math.random() * 1.5 + 0.5 }));
+        let stars = Array.from({ length: 30 }, () => ({ x: Math.random() * VW, y: Math.random() * VH, speed: Math.random() * 1.5 + 0.5 }));
         let spawnTimer = 0;
         let lastLaser = 0;
 
@@ -461,14 +460,14 @@ class ProceduralGameSynthesizer {
             // Stars
             stars.forEach(s => {
                 s.y += s.speed;
-                if (s.y > 144) { s.y = 0; s.x = Math.random() * 160; }
+                if (s.y > VH) { s.y = 0; s.x = Math.random() * VW; }
             });
 
             // Player Move
             if (keys.left && player.x > 4) player.x -= player.speed;
-            if (keys.right && player.x < 146) player.x += player.speed;
+            if (keys.right && player.x < VW - 14) player.x += player.speed;
             if (keys.up && player.y > 20) player.y -= player.speed;
-            if (keys.down && player.y < 130) player.y += player.speed;
+            if (keys.down && player.y < VH - 15) player.y += player.speed;
 
             // Fire Laser
             if ((keys.a || keys.b) && Date.now() - lastLaser > 180) {
@@ -483,15 +482,15 @@ class ProceduralGameSynthesizer {
 
             // Spawn Enemies
             spawnTimer++;
-            if (spawnTimer > 35) {
+            if (spawnTimer > 30) {
                 spawnTimer = 0;
-                enemies.push({ x: Math.random() * 140 + 10, y: -10, w: 8, h: 8, hp: 1, vx: (Math.random() - 0.5) * 1.2, vy: Math.random() * 0.8 + 0.8 });
+                enemies.push({ x: Math.random() * (VW - 25) + 10, y: -10, w: 8, h: 8, hp: 1, vx: (Math.random() - 0.5) * 1.2, vy: Math.random() * 0.8 + 0.8 });
             }
 
             // Update Enemies
             enemies.forEach(e => {
                 e.x += e.vx; e.y += e.vy;
-                if (e.x < 5 || e.x > 145) e.vx *= -1;
+                if (e.x < 5 || e.x > VW - 15) e.vx *= -1;
 
                 // Laser Hit
                 lasers.forEach((l, lIdx) => {
@@ -513,21 +512,21 @@ class ProceduralGameSynthesizer {
                     if (lives <= 0) state = 'GAMEOVER';
                 }
             });
-            enemies = enemies.filter(e => e.hp > 0 && e.y < 150);
+            enemies = enemies.filter(e => e.hp > 0 && e.y < VH + 10);
         }
 
         function resetGame() {
             state = 'PLAY';
             score = 0;
             lives = 3;
-            player.x = 76; player.y = 120;
+            player.x = VW/2 - 5; player.y = VH - 30;
             lasers = [];
             enemies = [];
         }
 
         function draw() {
             ctx.fillStyle = C0;
-            ctx.fillRect(0, 0, 160, 144);
+            ctx.fillRect(0, 0, VW, VH);
 
             // Stars
             ctx.fillStyle = C1;
@@ -555,15 +554,15 @@ class ProceduralGameSynthesizer {
             // HUD
             ctx.fillStyle = C3;
             ctx.font = '8px monospace';
-            ctx.fillText('SCORE:' + score, 4, 10);
-            ctx.fillText('SHIPS:' + '▲'.repeat(lives), 105, 10);
+            ctx.fillText('SCORE:' + score, 4, 12);
+            ctx.fillText('SHIPS:' + '▲'.repeat(lives), VW - 55, 12);
 
             if (state === 'GAMEOVER') {
                 ctx.fillStyle = C3;
-                ctx.fillRect(30, 50, 100, 44);
+                ctx.fillRect(25, VH/2 - 25, 110, 50);
                 ctx.fillStyle = C0;
-                ctx.fillText('MISSION FAILED', 40, 68);
-                ctx.fillText('PRESS (A)', 52, 82);
+                ctx.fillText('MISSION FAILED', 38, VH/2 - 5);
+                ctx.fillText('PRESS (A)', 53, VH/2 + 12);
             }
         }
 
@@ -580,9 +579,6 @@ class ProceduralGameSynthesizer {
     // MARK: - 3. Dungeon Crawler Template
     private fun generateDungeonCrawlerHtml(title: String, prompt: String, palette: PaletteMode): String {
         val gameJs = """
-        const canvas = document.getElementById('gameCanvas');
-        const ctx = canvas.getContext('2d');
-
         const C0 = getComputedStyle(document.documentElement).getPropertyValue('--gb-c0').trim();
         const C1 = getComputedStyle(document.documentElement).getPropertyValue('--gb-c1').trim();
         const C2 = getComputedStyle(document.documentElement).getPropertyValue('--gb-c2').trim();
@@ -592,15 +588,16 @@ class ProceduralGameSynthesizer {
         let score = 0;
         let keysCollected = 0;
         let hp = 4;
-        const player = { x: 76, y: 110, w: 8, h: 8, speed: 1.5, dir: 'up', attacking: false };
+        const player = { x: VW/2 - 4, y: VH - 35, w: 8, h: 8, speed: 1.5, dir: 'up', attacking: false };
         let chests = [
-            { x: 30, y: 30, open: false },
-            { x: 120, y: 30, open: false },
-            { x: 30, y: 90, open: false }
+            { x: 25, y: 35, open: false },
+            { x: VW - 35, y: 35, open: false },
+            { x: 25, y: VH/2, open: false },
+            { x: VW - 35, y: VH/2, open: false }
         ];
         let monsters = [
-            { x: 50, y: 60, w: 8, h: 8, vx: 0.6, vy: 0, hp: 2 },
-            { x: 100, y: 80, w: 8, h: 8, vx: 0, vy: -0.6, hp: 2 }
+            { x: 30, y: 70, w: 8, h: 8, vx: 0.8, vy: 0, minX: 20, maxX: VW - 30 },
+            { x: 100, y: VH - 80, w: 8, h: 8, vx: -0.8, vy: 0, minX: 20, maxX: VW - 30 }
         ];
 
         function update() {
@@ -609,51 +606,48 @@ class ProceduralGameSynthesizer {
                 return;
             }
 
-            if (keys.up && player.y > 18) { player.y -= player.speed; player.dir = 'up'; }
-            if (keys.down && player.y < 128) { player.y += player.speed; player.dir = 'down'; }
-            if (keys.left && player.x > 14) { player.x -= player.speed; player.dir = 'left'; }
-            if (keys.right && player.x < 138) { player.x += player.speed; player.dir = 'right'; }
+            // Player Move
+            if (keys.left && player.x > 12) { player.x -= player.speed; player.dir = 'left'; }
+            if (keys.right && player.x < VW - 20) { player.x += player.speed; player.dir = 'right'; }
+            if (keys.up && player.y > 22) { player.y -= player.speed; player.dir = 'up'; }
+            if (keys.down && player.y < VH - 20) { player.y += player.speed; player.dir = 'down'; }
 
-            // Sword Attack
+            // Attack
             if (keys.a && !player.attacking) {
                 player.attacking = true;
-                playChiptuneSound('laser');
-                setTimeout(() => player.attacking = false, 180);
+                playChiptuneSound('jump');
+                setTimeout(() => player.attacking = false, 150);
 
-                // Hit Monsters
+                // Attack monsters
                 monsters.forEach(m => {
                     if (Math.hypot(player.x - m.x, player.y - m.y) < 16) {
-                        m.hp--;
+                        m.x = -999;
+                        score += 150;
                         playChiptuneSound('hit');
-                        if (m.hp <= 0) score += 100;
                     }
                 });
             }
 
-            // Chests
+            // Chest Open
             chests.forEach(c => {
-                if (!c.open && Math.hypot(player.x - c.x, player.y - c.y) < 10) {
+                if (!c.open && Math.hypot(player.x - c.x, player.y - c.y) < 12) {
                     c.open = true;
                     keysCollected++;
-                    score += 250;
+                    score += 200;
                     playChiptuneSound('coin');
                 }
             });
 
             // Monsters
             monsters.forEach(m => {
-                if (m.hp > 0) {
-                    m.x += m.vx; m.y += m.vy;
-                    if (m.x < 20 || m.x > 130) m.vx *= -1;
-                    if (m.y < 25 || m.y > 120) m.vy *= -1;
+                m.x += m.vx;
+                if (m.x < m.minX || m.x > m.maxX) m.vx *= -1;
 
-                    if (Math.hypot(player.x - m.x, player.y - m.y) < 7 && !player.invuln) {
-                        hp--;
-                        player.invuln = true;
-                        playChiptuneSound('hit');
-                        setTimeout(() => player.invuln = false, 800);
-                        if (hp <= 0) state = 'GAMEOVER';
-                    }
+                if (Math.hypot(player.x - m.x, player.y - m.y) < 8) {
+                    hp--;
+                    playChiptuneSound('hit');
+                    player.x = VW/2 - 4; player.y = VH - 35;
+                    if (hp <= 0) state = 'GAMEOVER';
                 }
             });
 
@@ -662,46 +656,47 @@ class ProceduralGameSynthesizer {
 
         function resetGame() {
             state = 'PLAY';
-            score = 0;
-            hp = 4;
-            keysCollected = 0;
-            player.x = 76; player.y = 110;
+            score = 0; hp = 4; keysCollected = 0;
+            player.x = VW/2 - 4; player.y = VH - 35;
             chests.forEach(c => c.open = false);
-            monsters.forEach(m => m.hp = 2);
+            monsters[0].x = 30; monsters[1].x = 100;
         }
 
         function draw() {
             ctx.fillStyle = C0;
-            ctx.fillRect(0, 0, 160, 144);
+            ctx.fillRect(0, 0, VW, VH);
 
-            // Dungeon Walls
+            // Walls
             ctx.fillStyle = C2;
-            ctx.fillRect(8, 14, 144, 4);
-            ctx.fillRect(8, 14, 4, 122);
-            ctx.fillRect(148, 14, 4, 122);
-            ctx.fillRect(8, 132, 144, 4);
+            ctx.fillRect(0, 16, VW, 4);
+            ctx.fillRect(0, VH - 6, VW, 6);
+            ctx.fillRect(0, 16, 6, VH);
+            ctx.fillRect(VW - 6, 16, 6, VH);
 
             // Chests
             chests.forEach(c => {
                 ctx.fillStyle = c.open ? C1 : C3;
-                ctx.fillRect(c.x, c.y, 8, 6);
+                ctx.fillRect(c.x, c.y, 8, 8);
+                ctx.fillStyle = C0;
+                ctx.fillRect(c.x + 3, c.y + 3, 2, 2);
             });
 
             // Monsters
+            ctx.fillStyle = C3;
             monsters.forEach(m => {
-                if (m.hp > 0) {
-                    ctx.fillStyle = C3;
-                    ctx.fillRect(m.x, m.y, 8, 8);
+                if (m.x > 0) {
+                    ctx.fillRect(m.x, m.y, m.w, m.h);
                     ctx.fillStyle = C0;
                     ctx.fillRect(m.x + 2, m.y + 2, 2, 2);
+                    ctx.fillStyle = C3;
                 }
             });
 
             // Player
             ctx.fillStyle = C3;
-            ctx.fillRect(player.x, player.y, 8, 8);
+            ctx.fillRect(player.x, player.y, player.w, player.h);
             if (player.attacking) {
-                ctx.fillStyle = C2;
+                ctx.fillStyle = C1;
                 if (player.dir === 'up') ctx.fillRect(player.x + 2, player.y - 6, 4, 6);
                 if (player.dir === 'down') ctx.fillRect(player.x + 2, player.y + 8, 4, 6);
                 if (player.dir === 'left') ctx.fillRect(player.x - 6, player.y + 2, 6, 4);
@@ -711,21 +706,22 @@ class ProceduralGameSynthesizer {
             // HUD
             ctx.fillStyle = C3;
             ctx.font = '8px monospace';
-            ctx.fillText('KEYS:' + keysCollected + '/3', 10, 10);
-            ctx.fillText('HP:' + '♥'.repeat(hp), 110, 10);
+            ctx.fillText('DUNGEON', 8, 12);
+            ctx.fillText('KEYS:' + keysCollected + '/4', 60, 12);
+            ctx.fillText('HP:' + '♦'.repeat(hp), VW - 35, 12);
 
             if (state === 'GAMEOVER') {
                 ctx.fillStyle = C3;
-                ctx.fillRect(30, 50, 100, 44);
+                ctx.fillRect(25, VH/2 - 25, 110, 50);
                 ctx.fillStyle = C0;
-                ctx.fillText('YOU DIED', 54, 68);
-                ctx.fillText('PRESS (A)', 52, 82);
+                ctx.fillText('YOU DIED', 55, VH/2 - 5);
+                ctx.fillText('PRESS (A)', 53, VH/2 + 12);
             } else if (state === 'VICTORY') {
                 ctx.fillStyle = C3;
-                ctx.fillRect(30, 50, 100, 44);
+                ctx.fillRect(25, VH/2 - 25, 110, 50);
                 ctx.fillStyle = C0;
-                ctx.fillText('DUNGEON CLEARED!', 36, 68);
-                ctx.fillText('PRESS (A)', 52, 82);
+                ctx.fillText('DUNGEON CONQUERED!', 30, VH/2 - 5);
+                ctx.fillText('PRESS (A)', 53, VH/2 + 12);
             }
         }
 
@@ -742,9 +738,6 @@ class ProceduralGameSynthesizer {
     // MARK: - 4. Turbo Racing Template
     private fun generateTurboRacingHtml(title: String, prompt: String, palette: PaletteMode): String {
         val gameJs = """
-        const canvas = document.getElementById('gameCanvas');
-        const ctx = canvas.getContext('2d');
-
         const C0 = getComputedStyle(document.documentElement).getPropertyValue('--gb-c0').trim();
         const C1 = getComputedStyle(document.documentElement).getPropertyValue('--gb-c1').trim();
         const C2 = getComputedStyle(document.documentElement).getPropertyValue('--gb-c2').trim();
@@ -752,13 +745,11 @@ class ProceduralGameSynthesizer {
 
         let state = 'PLAY';
         let score = 0;
-        let speed = 2.5;
-        const player = { x: 74, y: 112, w: 12, h: 18 };
-        let rivals = [
-            { x: 45, y: -20, speed: 1.2 },
-            { x: 85, y: -70, speed: 1.5 }
-        ];
+        let speed = 2.0;
+        const player = { x: VW/2 - 5, y: VH - 35, w: 10, h: 16 };
+        let obstacles = [];
         let roadOffset = 0;
+        let spawnTimer = 0;
 
         function update() {
             if (state !== 'PLAY') {
@@ -767,77 +758,95 @@ class ProceduralGameSynthesizer {
             }
 
             roadOffset = (roadOffset + speed) % 20;
-            score += Math.floor(speed);
+            score += Math.round(speed);
 
-            if (keys.left && player.x > 32) player.x -= 2;
-            if (keys.right && player.x < 116) player.x += 2;
-            if (keys.a) speed = 4.0; // Nitro
-            else speed = 2.5;
+            // Controls
+            if (keys.left && player.x > 32) player.x -= 2.2;
+            if (keys.right && player.x < VW - 42) player.x += 2.2;
+            if (keys.up && speed < 4.5) speed += 0.05;
+            if (keys.down && speed > 1.2) speed -= 0.05;
 
-            rivals.forEach(r => {
-                r.y += (speed - r.speed);
-                if (r.y > 150) {
-                    r.y = -30;
-                    r.x = 35 + Math.random() * 70;
-                }
+            // Spawn Obstacles
+            spawnTimer++;
+            if (spawnTimer > 40 / speed) {
+                spawnTimer = 0;
+                const lanes = [38, 75, VW - 48];
+                const lane = lanes[Math.floor(Math.random() * lanes.length)];
+                obstacles.push({ x: lane, y: -20, w: 10, h: 16 });
+            }
 
-                // Crash
-                if (player.x < r.x + 12 && player.x + player.w > r.x &&
-                    player.y < r.y + 18 && player.y + player.h > r.y) {
+            // Update Obstacles
+            obstacles.forEach(o => {
+                o.y += speed * 1.3;
+
+                // Collision
+                if (player.x < o.x + o.w && player.x + player.w > o.x &&
+                    player.y < o.y + o.h && player.y + player.h > o.y) {
                     playChiptuneSound('hit');
                     state = 'GAMEOVER';
                 }
             });
+            obstacles = obstacles.filter(o => o.y < VH + 20);
         }
 
         function resetGame() {
             state = 'PLAY';
-            score = 0;
-            player.x = 74;
-            rivals[0].y = -20; rivals[1].y = -70;
+            score = 0; speed = 2.0;
+            player.x = VW/2 - 5; player.y = VH - 35;
+            obstacles = [];
         }
 
         function draw() {
-            ctx.fillStyle = C1;
-            ctx.fillRect(0, 0, 160, 144);
-
-            // Road
             ctx.fillStyle = C0;
-            ctx.fillRect(28, 0, 104, 144);
+            ctx.fillRect(0, 0, VW, VH);
 
-            // Road Lines
+            // Grass & Road Borders
+            ctx.fillStyle = C1;
+            ctx.fillRect(0, 0, 26, VH);
+            ctx.fillRect(VW - 26, 0, 26, VH);
+
             ctx.fillStyle = C2;
-            for (let y = -20 + roadOffset; y < 144; y += 20) {
-                ctx.fillRect(78, y, 4, 10);
+            ctx.fillRect(26, 0, 4, VH);
+            ctx.fillRect(VW - 30, 0, 4, VH);
+
+            // Lane Markings
+            ctx.fillStyle = C3;
+            for (let y = -20 + roadOffset; y < VH; y += 20) {
+                ctx.fillRect(VW/2 - 1, y, 2, 10);
             }
 
-            // Rivals
+            // Obstacle Cars
             ctx.fillStyle = C3;
-            rivals.forEach(r => {
-                ctx.fillRect(r.x, r.y, 12, 18);
-                ctx.fillStyle = C0;
-                ctx.fillRect(r.x + 2, r.y + 4, 8, 4);
+            obstacles.forEach(o => {
+                ctx.fillRect(o.x, o.y, o.w, o.h);
+                ctx.fillStyle = C1;
+                ctx.fillRect(o.x + 2, o.y + 4, 6, 4);
                 ctx.fillStyle = C3;
             });
 
             // Player Car
             ctx.fillStyle = C3;
             ctx.fillRect(player.x, player.y, player.w, player.h);
-            ctx.fillStyle = C1;
-            ctx.fillRect(player.x + 2, player.y + 4, 8, 4); // Windshield
+            ctx.fillStyle = C0;
+            ctx.fillRect(player.x + 2, player.y + 3, 6, 5); // Windshield
+            ctx.fillStyle = C2;
+            ctx.fillRect(player.x - 1, player.y + 2, 2, 4); // Tires
+            ctx.fillRect(player.x + player.w - 1, player.y + 2, 2, 4);
+            ctx.fillRect(player.x - 1, player.y + 10, 2, 4);
+            ctx.fillRect(player.x + player.w - 1, player.y + 10, 2, 4);
 
             // HUD
             ctx.fillStyle = C3;
             ctx.font = '8px monospace';
-            ctx.fillText('SCORE:' + score, 4, 10);
-            ctx.fillText('SPEED:' + Math.floor(speed * 30) + 'MPH', 85, 10);
+            ctx.fillText('SCORE:' + score, 4, 12);
+            ctx.fillText('SPEED:' + Math.round(speed * 30) + 'MPH', VW - 75, 12);
 
             if (state === 'GAMEOVER') {
                 ctx.fillStyle = C3;
-                ctx.fillRect(30, 50, 100, 44);
+                ctx.fillRect(25, VH/2 - 25, 110, 50);
                 ctx.fillStyle = C0;
-                ctx.fillText('CRASHED!', 54, 68);
-                ctx.fillText('PRESS (A)', 52, 82);
+                ctx.fillText('CRASHED!', 55, VH/2 - 5);
+                ctx.fillText('PRESS (A)', 53, VH/2 + 12);
             }
         }
 
@@ -853,15 +862,125 @@ class ProceduralGameSynthesizer {
 
     // MARK: - 5. Arcade Action Template
     private fun generateArcadeActionHtml(title: String, prompt: String, palette: PaletteMode): String {
-        return generatePlatformerHtml(title, prompt, palette)
+        val gameJs = """
+        const C0 = getComputedStyle(document.documentElement).getPropertyValue('--gb-c0').trim();
+        const C1 = getComputedStyle(document.documentElement).getPropertyValue('--gb-c1').trim();
+        const C2 = getComputedStyle(document.documentElement).getPropertyValue('--gb-c2').trim();
+        const C3 = getComputedStyle(document.documentElement).getPropertyValue('--gb-c3').trim();
+
+        let state = 'PLAY';
+        let score = 0;
+        let hp = 3;
+        const player = { x: VW/2 - 4, y: VH/2 - 4, w: 8, h: 8, speed: 2.0 };
+        let coins = [{ x: 40, y: 40 }, { x: VW - 40, y: VH - 40 }, { x: 40, y: VH - 40 }];
+        let hazards = [
+            { x: 30, y: 30, vx: 1.5, vy: 1.2, r: 4 },
+            { x: VW - 30, y: 50, vx: -1.2, vy: 1.4, r: 4 },
+            { x: 50, y: VH - 50, vx: 1.4, vy: -1.3, r: 4 }
+        ];
+
+        function update() {
+            if (state !== 'PLAY') {
+                if (keys.start || keys.a) resetGame();
+                return;
+            }
+
+            if (keys.left && player.x > 8) player.x -= player.speed;
+            if (keys.right && player.x < VW - 16) player.x += player.speed;
+            if (keys.up && player.y > 20) player.y -= player.speed;
+            if (keys.down && player.y < VH - 16) player.y += player.speed;
+
+            // Collect Coins
+            coins.forEach(c => {
+                if (Math.hypot(player.x - c.x, player.y - c.y) < 10) {
+                    score += 100;
+                    playChiptuneSound('coin');
+                    c.x = Math.random() * (VW - 40) + 20;
+                    c.y = Math.random() * (VH - 60) + 30;
+                }
+            });
+
+            // Hazards
+            hazards.forEach(h => {
+                h.x += h.vx; h.y += h.vy;
+                if (h.x < 10 || h.x > VW - 14) h.vx *= -1;
+                if (h.y < 22 || h.y > VH - 14) h.vy *= -1;
+
+                if (Math.hypot(player.x - h.x, player.y - h.y) < 8) {
+                    hp--;
+                    playChiptuneSound('hit');
+                    player.x = VW/2 - 4; player.y = VH/2 - 4;
+                    if (hp <= 0) state = 'GAMEOVER';
+                }
+            });
+        }
+
+        function resetGame() {
+            state = 'PLAY';
+            score = 0; hp = 3;
+            player.x = VW/2 - 4; player.y = VH/2 - 4;
+        }
+
+        function draw() {
+            ctx.fillStyle = C0;
+            ctx.fillRect(0, 0, VW, VH);
+
+            // Arena Bounds
+            ctx.strokeStyle = C2;
+            ctx.lineWidth = 2;
+            ctx.strokeRect(6, 18, VW - 12, VH - 24);
+
+            // Coins
+            ctx.fillStyle = C3;
+            coins.forEach(c => {
+                ctx.fillRect(c.x - 2, c.y - 2, 5, 5);
+                ctx.fillStyle = C1;
+                ctx.fillRect(c.x - 1, c.y - 1, 3, 3);
+                ctx.fillStyle = C3;
+            });
+
+            // Hazards
+            hazards.forEach(h => {
+                ctx.fillStyle = C3;
+                ctx.beginPath();
+                ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // Player
+            ctx.fillStyle = C3;
+            ctx.fillRect(player.x, player.y, player.w, player.h);
+            ctx.fillStyle = C0;
+            ctx.fillRect(player.x + 2, player.y + 2, 4, 4);
+
+            // HUD
+            ctx.fillStyle = C3;
+            ctx.font = '8px monospace';
+            ctx.fillText('SCORE:' + score, 8, 12);
+            ctx.fillText('HP:' + '♥'.repeat(hp), VW - 45, 12);
+
+            if (state === 'GAMEOVER') {
+                ctx.fillStyle = C3;
+                ctx.fillRect(25, VH/2 - 25, 110, 50);
+                ctx.fillStyle = C0;
+                ctx.fillText('ARENA OVER', 48, VH/2 - 5);
+                ctx.fillText('PRESS (A)', 53, VH/2 + 12);
+            }
+        }
+
+        function loop() {
+            update();
+            draw();
+            requestAnimationFrame(loop);
+        }
+        requestAnimationFrame(loop);
+        """.trimIndent()
+        return wrapHtml(title, palette, gameJs)
     }
 
     // MARK: - 6. Brick Breaker Template
     private fun generateBrickBreakerHtml(title: String, prompt: String, palette: PaletteMode): String {
         val gameJs = """
-        const canvas = document.getElementById('gameCanvas');
-        const ctx = canvas.getContext('2d');
-
         const C0 = getComputedStyle(document.documentElement).getPropertyValue('--gb-c0').trim();
         const C1 = getComputedStyle(document.documentElement).getPropertyValue('--gb-c1').trim();
         const C2 = getComputedStyle(document.documentElement).getPropertyValue('--gb-c2').trim();
@@ -870,13 +989,12 @@ class ProceduralGameSynthesizer {
         let state = 'PLAY';
         let score = 0;
         let lives = 3;
-        const paddle = { x: 68, y: 132, w: 24, h: 4, speed: 2.5 };
-        const ball = { x: 80, y: 100, r: 2, vx: 1.5, vy: -1.5 };
+        const paddle = { x: VW/2 - 14, y: VH - 22, w: 28, h: 5 };
+        let ball = { x: VW/2, y: VH - 35, vx: 1.5, vy: -1.6, r: 2.5 };
         let bricks = [];
-
-        for (let r = 0; r < 4; r++) {
-            for (let c = 0; c < 7; c++) {
-                bricks.push({ x: 12 + c * 20, y: 20 + r * 8, w: 16, h: 6, alive: true });
+        for (let row = 0; row < 5; row++) {
+            for (let col = 0; col < 8; col++) {
+                bricks.push({ x: 8 + col * 18, y: 24 + row * 10, w: 16, h: 7, active: true });
             }
         }
 
@@ -886,92 +1004,99 @@ class ProceduralGameSynthesizer {
                 return;
             }
 
-            if (keys.left && paddle.x > 4) paddle.x -= paddle.speed;
-            if (keys.right && paddle.x < 132) paddle.x += paddle.speed;
+            if (keys.left && paddle.x > 4) paddle.x -= 2.5;
+            if (keys.right && paddle.x < VW - paddle.w - 4) paddle.x += 2.5;
 
             ball.x += ball.vx;
             ball.y += ball.vy;
 
-            // Walls
-            if (ball.x < 4 || ball.x > 156) { ball.vx *= -1; playChiptuneSound('hit'); }
-            if (ball.y < 4) { ball.vy *= -1; playChiptuneSound('hit'); }
+            // Ball Walls
+            if (ball.x < 4 || ball.x > VW - 4) { ball.vx *= -1; playChiptuneSound('jump'); }
+            if (ball.y < 18) { ball.vy *= -1; playChiptuneSound('jump'); }
 
             // Paddle Hit
-            if (ball.y + ball.r >= paddle.y && ball.x >= paddle.x && ball.x <= paddle.x + paddle.w && ball.vy > 0) {
+            if (ball.y + ball.r >= paddle.y && ball.y - ball.r <= paddle.y + paddle.h &&
+                ball.x >= paddle.x && ball.x <= paddle.x + paddle.w && ball.vy > 0) {
                 ball.vy = -Math.abs(ball.vy);
                 const hitOffset = (ball.x - (paddle.x + paddle.w/2)) / (paddle.w/2);
                 ball.vx = hitOffset * 2.2;
                 playChiptuneSound('jump');
             }
 
-            // Brick Collisions
+            // Brick Hits
             bricks.forEach(b => {
-                if (b.alive && ball.x >= b.x && ball.x <= b.x + b.w && ball.y >= b.y && ball.y <= b.y + b.h) {
-                    b.alive = false;
+                if (b.active && ball.x + ball.r > b.x && ball.x - ball.r < b.x + b.w &&
+                    ball.y + ball.r > b.y && ball.y - ball.r < b.y + b.h) {
+                    b.active = false;
                     ball.vy *= -1;
                     score += 50;
                     playChiptuneSound('coin');
                 }
             });
 
-            // Miss
-            if (ball.y > 144) {
+            // Miss Ball
+            if (ball.y > VH) {
                 lives--;
                 playChiptuneSound('hit');
                 if (lives <= 0) state = 'GAMEOVER';
                 else {
-                    ball.x = 80; ball.y = 90; ball.vy = -1.5;
+                    ball.x = VW/2; ball.y = VH - 35; ball.vx = 1.5; ball.vy = -1.6;
                 }
             }
 
-            if (bricks.every(b => !b.alive)) state = 'VICTORY';
+            if (bricks.every(b => !b.active)) state = 'VICTORY';
         }
 
         function resetGame() {
-            state = 'PLAY';
-            score = 0;
-            lives = 3;
-            ball.x = 80; ball.y = 90; ball.vy = -1.5;
-            bricks.forEach(b => b.alive = true);
+            state = 'PLAY'; score = 0; lives = 3;
+            ball.x = VW/2; ball.y = VH - 35; ball.vx = 1.5; ball.vy = -1.6;
+            bricks.forEach(b => b.active = true);
         }
 
         function draw() {
             ctx.fillStyle = C0;
-            ctx.fillRect(0, 0, 160, 144);
+            ctx.fillRect(0, 0, VW, VH);
 
             // Bricks
             bricks.forEach(b => {
-                if (b.alive) {
-                    ctx.fillStyle = C3;
+                if (b.active) {
+                    ctx.fillStyle = C2;
                     ctx.fillRect(b.x, b.y, b.w, b.h);
-                    ctx.fillStyle = C1;
-                    ctx.fillRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2);
+                    ctx.fillStyle = C3;
+                    ctx.fillRect(b.x, b.y, b.w, 1);
                 }
             });
 
-            // Paddle & Ball
+            // Paddle
             ctx.fillStyle = C3;
             ctx.fillRect(paddle.x, paddle.y, paddle.w, paddle.h);
-            ctx.fillRect(ball.x - 2, ball.y - 2, 4, 4);
+            ctx.fillStyle = C1;
+            ctx.fillRect(paddle.x + 2, paddle.y + 1, paddle.w - 4, 2);
+
+            // Ball
+            ctx.fillStyle = C3;
+            ctx.beginPath();
+            ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+            ctx.fill();
 
             // HUD
             ctx.fillStyle = C3;
             ctx.font = '8px monospace';
-            ctx.fillText('SCORE:' + score, 4, 10);
-            ctx.fillText('BALLS:' + '●'.repeat(lives), 110, 10);
+            ctx.fillText('SCORE:' + score, 4, 12);
+            ctx.fillText('BALLS:' + '●'.repeat(lives), VW - 55, 12);
 
             if (state === 'GAMEOVER') {
                 ctx.fillStyle = C3;
-                ctx.fillRect(30, 50, 100, 44);
+                ctx.fillRect(25, VH/2 - 25, 110, 50);
                 ctx.fillStyle = C0;
-                ctx.fillText('GAME OVER', 48, 68);
-                ctx.fillText('PRESS (A)', 52, 82);
+                ctx.fillText('GAME OVER', 50, VH/2 - 5);
+                ctx.fillText('PRESS (A)', 53, VH/2 + 12);
             } else if (state === 'VICTORY') {
                 ctx.fillStyle = C3;
-                ctx.fillRect(30, 50, 100, 44);
+                ctx.fillRect(25, VH/2 - 25, 110, 50);
                 ctx.fillStyle = C0;
-                ctx.fillText('STAGE CLEARED!', 38, 68);
-                ctx.fillText('PRESS (A)', 52, 82);
+                ctx.fillText('STAGE CLEARED!', 40, VH/2 - 5);
+                ctx.fillText('PRESS (A)', 53, VH/2 + 12);
             }
         }
 
@@ -988,9 +1113,6 @@ class ProceduralGameSynthesizer {
     // MARK: - 7. Puzzle Snake Template
     private fun generatePuzzleSnakeHtml(title: String, prompt: String, palette: PaletteMode): String {
         val gameJs = """
-        const canvas = document.getElementById('gameCanvas');
-        const ctx = canvas.getContext('2d');
-
         const C0 = getComputedStyle(document.documentElement).getPropertyValue('--gb-c0').trim();
         const C1 = getComputedStyle(document.documentElement).getPropertyValue('--gb-c1').trim();
         const C2 = getComputedStyle(document.documentElement).getPropertyValue('--gb-c2').trim();
@@ -998,12 +1120,15 @@ class ProceduralGameSynthesizer {
 
         let state = 'PLAY';
         let score = 0;
-        const gridSize = 6;
-        let snake = [{ x: 10, y: 12 }, { x: 9, y: 12 }, { x: 8, y: 12 }];
+        const CELL = 8;
+        const gridW = Math.floor(VW / CELL);
+        const gridH = Math.floor((VH - 20) / CELL);
+
+        let snake = [{ x: 5, y: 5 }, { x: 4, y: 5 }, { x: 3, y: 5 }];
         let dir = { x: 1, y: 0 };
         let nextDir = { x: 1, y: 0 };
-        let food = { x: 18, y: 12 };
-        let tickCounter = 0;
+        let food = { x: 10, y: 8 };
+        let moveTimer = 0;
 
         function update() {
             if (state !== 'PLAY') {
@@ -1016,14 +1141,15 @@ class ProceduralGameSynthesizer {
             if (keys.left && dir.x === 0) nextDir = { x: -1, y: 0 };
             if (keys.right && dir.x === 0) nextDir = { x: 1, y: 0 };
 
-            tickCounter++;
-            if (tickCounter > 6) {
-                tickCounter = 0;
+            moveTimer++;
+            if (moveTimer >= 7) {
+                moveTimer = 0;
                 dir = nextDir;
+
                 const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
 
                 // Wall Collision
-                if (head.x < 1 || head.x > 25 || head.y < 3 || head.y > 22) {
+                if (head.x < 0 || head.x >= gridW || head.y < 0 || head.y >= gridH) {
                     playChiptuneSound('hit');
                     state = 'GAMEOVER';
                     return;
@@ -1038,11 +1164,11 @@ class ProceduralGameSynthesizer {
 
                 snake.unshift(head);
 
-                // Eat Food
+                // Food
                 if (head.x === food.x && head.y === food.y) {
                     score += 100;
                     playChiptuneSound('coin');
-                    food = { x: Math.floor(Math.random() * 22) + 2, y: Math.floor(Math.random() * 18) + 4 };
+                    food = { x: Math.floor(Math.random() * (gridW - 2)) + 1, y: Math.floor(Math.random() * (gridH - 2)) + 1 };
                 } else {
                     snake.pop();
                 }
@@ -1050,43 +1176,44 @@ class ProceduralGameSynthesizer {
         }
 
         function resetGame() {
-            state = 'PLAY';
-            score = 0;
-            snake = [{ x: 10, y: 12 }, { x: 9, y: 12 }, { x: 8, y: 12 }];
+            state = 'PLAY'; score = 0; moveTimer = 0;
+            snake = [{ x: 5, y: 5 }, { x: 4, y: 5 }, { x: 3, y: 5 }];
             dir = { x: 1, y: 0 }; nextDir = { x: 1, y: 0 };
-            food = { x: 18, y: 12 };
+            food = { x: 10, y: 8 };
         }
 
         function draw() {
             ctx.fillStyle = C0;
-            ctx.fillRect(0, 0, 160, 144);
+            ctx.fillRect(0, 0, VW, VH);
 
-            // Border
-            ctx.fillStyle = C2;
-            ctx.strokeRect(6, 18, 148, 120);
+            // Bounds
+            ctx.strokeStyle = C2;
+            ctx.strokeRect(1, 19, gridW * CELL - 2, gridH * CELL - 2);
 
             // Food
             ctx.fillStyle = C3;
-            ctx.fillRect(food.x * gridSize, food.y * gridSize, gridSize - 1, gridSize - 1);
+            ctx.fillRect(food.x * CELL + 1, 20 + food.y * CELL + 1, CELL - 2, CELL - 2);
+            ctx.fillStyle = C1;
+            ctx.fillRect(food.x * CELL + 2, 20 + food.y * CELL + 2, CELL - 4, CELL - 4);
 
             // Snake
             snake.forEach((s, idx) => {
                 ctx.fillStyle = idx === 0 ? C3 : C2;
-                ctx.fillRect(s.x * gridSize, s.y * gridSize, gridSize - 1, gridSize - 1);
+                ctx.fillRect(s.x * CELL + 1, 20 + s.y * CELL + 1, CELL - 2, CELL - 2);
             });
 
             // HUD
             ctx.fillStyle = C3;
             ctx.font = '8px monospace';
-            ctx.fillText('SCORE:' + score, 8, 12);
-            ctx.fillText('LENGTH:' + snake.length, 95, 12);
+            ctx.fillText('SCORE:' + score, 4, 12);
+            ctx.fillText('LEN:' + snake.length, VW - 45, 12);
 
             if (state === 'GAMEOVER') {
                 ctx.fillStyle = C3;
-                ctx.fillRect(30, 50, 100, 44);
+                ctx.fillRect(25, VH/2 - 25, 110, 50);
                 ctx.fillStyle = C0;
-                ctx.fillText('GAME OVER', 48, 68);
-                ctx.fillText('PRESS (A)', 52, 82);
+                ctx.fillText('SNAKE CRASHED', 42, VH/2 - 5);
+                ctx.fillText('PRESS (A)', 53, VH/2 + 12);
             }
         }
 
