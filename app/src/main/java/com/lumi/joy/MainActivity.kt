@@ -335,25 +335,6 @@ class MainActivity : ComponentActivity() {
                             onButtonEvent = { btn, isDown ->
                                 GameBoyJsBridge.sendButtonEvent(activeWebView, btn, isDown)
                             },
-                            onEjectCartridge = {
-                                audioSynth.play(ChiptuneAudioSynthesizer.SoundFx.CARTRIDGE_EJECT)
-                                currentTab = NavigationTab.SHELF
-                            },
-                            onRewindTriggered = {
-                                handleSpokenVoice("rewind 1 step")
-                            },
-                            onPaletteCycleTriggered = {
-                                val palettes = PaletteMode.values()
-                                val nextIndex = (palettes.indexOf(activePalette) + 1) % palettes.size
-                                val nextPalette = palettes[nextIndex]
-                                activePalette = nextPalette
-                                activeCartridge?.let { cart ->
-                                    activeCartridge = cart.copy(preferredPalette = nextPalette)
-                                }
-                                GameBoyJsBridge.applyPalette(activeWebView, nextPalette)
-                                audioSynth.play(ChiptuneAudioSynthesizer.SoundFx.BUTTON_TICK)
-                                statusNarration = "Palette: ${nextPalette.displayName}"
-                            },
                             onWebViewCreated = { webView ->
                                 activeWebView = webView
                             }
