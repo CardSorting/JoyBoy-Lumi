@@ -14,12 +14,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -43,14 +44,13 @@ import com.lumi.joy.ui.theme.DmgBezel
 import com.lumi.joy.ui.theme.DmgScreenGreen
 
 /**
- * Authentic Full Retro GameBoy Screen View & Bezel.
- * Mirrors physical Game Boy hardware / standalone emulators with:
- * - Signature chamfered bezel geometry
- * - Dual magenta/navy accent stripes
- * - "DOT MATRIX WITH STEREO SOUND" branding
- * - Authentic glowing red BATTERY LED
- * - Recessed LCD lens with inner shadow
- * - Pure 160:144 pixel grid with CRT scanlines (no overlays, chips, or mic buttons).
+ * Full-Sized Authentic GameBoy Screen View & Bezel.
+ * Maximizes screen display area to fill the upper console deck:
+ * - Slim authentic bezel margins
+ * - Edge-to-edge high resolution LCD display
+ * - Top dual magenta/navy accent stripes
+ * - Glowing BATTERY LED indicator
+ * - 60 FPS integer-scaled canvas with CRT scanline filter
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -64,33 +64,32 @@ fun RetroScreenView(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(12.dp, RoundedCornerShape(bottomStart = 38.dp, topStart = 14.dp, topEnd = 14.dp, bottomEnd = 14.dp))
-            .clip(RoundedCornerShape(bottomStart = 38.dp, topStart = 14.dp, topEnd = 14.dp, bottomEnd = 14.dp))
+            .shadow(16.dp, RoundedCornerShape(bottomStart = 32.dp, topStart = 10.dp, topEnd = 10.dp, bottomEnd = 10.dp))
+            .clip(RoundedCornerShape(bottomStart = 32.dp, topStart = 10.dp, topEnd = 10.dp, bottomEnd = 10.dp))
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(Color(0xFF757380), DmgBezel, Color(0xFF5E5C68))
+                    colors = listOf(Color(0xFF72707C), DmgBezel, Color(0xFF585660))
                 )
             )
-            .border(2.dp, Color(0xFF484652), RoundedCornerShape(bottomStart = 38.dp, topStart = 14.dp, topEnd = 14.dp, bottomEnd = 14.dp))
-            .padding(top = 10.dp, bottom = 14.dp, start = 14.dp, end = 14.dp),
-        contentAlignment = Alignment.Center
+            .border(2.dp, Color(0xFF42404A), RoundedCornerShape(bottomStart = 32.dp, topStart = 10.dp, topEnd = 10.dp, bottomEnd = 10.dp))
+            .padding(top = 6.dp, bottom = 8.dp, start = 8.dp, end = 8.dp)
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Bezel Top Header (Authentic Dual Stripes & DOT MATRIX WITH STEREO SOUND)
+            // Bezel Top Header (Slim Dual Accent Stripes & DOT MATRIX WITH STEREO SOUND)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                // Left Dual Stripes (Magenta #8B1D43 & Navy #30227B)
+                // Left Dual Stripes
                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Box(modifier = Modifier.size(width = 28.dp, height = 2.5.dp).background(Color(0xFF8B1D43)))
-                    Box(modifier = Modifier.size(width = 28.dp, height = 2.5.dp).background(Color(0xFF30227B)))
+                    Box(modifier = Modifier.size(width = 32.dp, height = 2.5.dp).background(Color(0xFF8B1D43)))
+                    Box(modifier = Modifier.size(width = 32.dp, height = 2.5.dp).background(Color(0xFF30227B)))
                 }
 
                 Text(
@@ -104,29 +103,32 @@ fun RetroScreenView(
 
                 // Right Dual Stripes
                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Box(modifier = Modifier.size(width = 28.dp, height = 2.5.dp).background(Color(0xFF8B1D43)))
-                    Box(modifier = Modifier.size(width = 28.dp, height = 2.5.dp).background(Color(0xFF30227B)))
+                    Box(modifier = Modifier.size(width = 32.dp, height = 2.5.dp).background(Color(0xFF8B1D43)))
+                    Box(modifier = Modifier.size(width = 32.dp, height = 2.5.dp).background(Color(0xFF30227B)))
                 }
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
-            // Main Display Screen Area
+            // Main Display Screen Area (Fills entire remaining bezel height)
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(horizontal = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Battery Indicator LED on Left Bezel
+                // Slim Battery Indicator on Left
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(end = 10.dp)
+                    modifier = Modifier.padding(end = 6.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(10.dp)
+                            .size(9.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF2B1015)) // Recessed LED Well
-                            .padding(1.5.dp),
+                            .background(Color(0xFF240D12))
+                            .padding(1.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Box(
@@ -140,25 +142,25 @@ fun RetroScreenView(
                                 )
                         )
                     }
-                    Spacer(modifier = Modifier.height(3.dp))
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = "BATTERY",
                         color = Color(0xFFC0BCC9),
-                        fontSize = 5.5.sp,
+                        fontSize = 5.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold
                     )
                 }
 
-                // Internal Screen View (160:144 Game Boy aspect ratio)
+                // Maximized Game Display Screen
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .aspectRatio(160f / 144f)
-                        .shadow(6.dp, RoundedCornerShape(4.dp))
+                        .fillMaxHeight()
+                        .shadow(8.dp, RoundedCornerShape(4.dp))
                         .clip(RoundedCornerShape(4.dp))
                         .background(DmgScreenGreen)
-                        .border(2.5.dp, Color(0xFF1E1E22), RoundedCornerShape(4.dp))
+                        .border(2.dp, Color(0xFF1E1E22), RoundedCornerShape(4.dp))
                 ) {
                     // Sandboxed WebView Game Runtime
                     AndroidView(
@@ -208,7 +210,7 @@ fun RetroScreenView(
                             val w = size.width
                             for (y in 0 until h.toInt() step 3) {
                                 drawLine(
-                                    color = Color(0x1F000000),
+                                    color = Color(0x18000000),
                                     start = Offset(0f, y.toFloat()),
                                     end = Offset(w, y.toFloat()),
                                     strokeWidth = 1f
@@ -222,15 +224,15 @@ fun RetroScreenView(
                         val w = size.width
                         val h = size.height
                         drawLine(
-                            color = Color(0x1AFFFFFF),
+                            color = Color(0x18FFFFFF),
                             start = Offset(0f, 0f),
-                            end = Offset(w * 0.7f, 0f),
+                            end = Offset(w * 0.8f, 0f),
                             strokeWidth = 2f
                         )
                         drawLine(
-                            color = Color(0x12FFFFFF),
+                            color = Color(0x10FFFFFF),
                             start = Offset(0f, 0f),
-                            end = Offset(0f, h * 0.7f),
+                            end = Offset(0f, h * 0.8f),
                             strokeWidth = 2f
                         )
                     }

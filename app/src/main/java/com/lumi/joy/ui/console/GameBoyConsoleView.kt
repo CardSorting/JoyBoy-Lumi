@@ -152,16 +152,16 @@ fun GameBoyConsoleView(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    // Full Pure Game Boy Screen & Bezel
+                    // Full Pure Game Boy Screen & Bezel (Expanded to fill upper deck)
                     RetroScreenView(
                         activeCartridge = activeCartridge,
                         jsBridge = jsBridge,
                         showCrtScanlines = showCrtScanlines,
                         onWebViewCreated = onWebViewCreated,
-                        modifier = Modifier.weight(1.0f)
+                        modifier = Modifier.fillMaxWidth().weight(1.45f)
                     )
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
                     // Classic Nintendo Style Lettering
                     Row(
@@ -174,7 +174,7 @@ fun GameBoyConsoleView(
                         Text(
                             text = "LUMI-JOY®",
                             color = DmgTextBlue,
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Black,
                             letterSpacing = 1.2.sp
@@ -189,7 +189,7 @@ fun GameBoyConsoleView(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
                     // Controls Deck (Tactile Cross D-Pad on Left, Angled Action Buttons on Right)
                     Row(
