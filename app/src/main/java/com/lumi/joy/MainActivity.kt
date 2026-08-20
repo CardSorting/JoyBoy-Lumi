@@ -64,8 +64,7 @@ import kotlinx.coroutines.launch
 enum class NavigationTab(val label: String, val icon: String) {
     PLAY("PLAY", "🕹️"),
     CREATE("STUDIO", "✨"),
-    SHELF("SHELF", "📦"),
-    TUNING("TUNING", "🎛️")
+    SHELF("SHELF", "📦")
 }
 
 class MainActivity : ComponentActivity() {
@@ -379,21 +378,6 @@ class MainActivity : ComponentActivity() {
                             },
                             onCreateNewClicked = {
                                 currentTab = NavigationTab.CREATE
-                            }
-                        )
-                    }
-
-                    NavigationTab.TUNING -> {
-                        TuningDeckView(
-                            activePalette = activePalette,
-                            onPaletteChanged = { pal ->
-                                activePalette = pal
-                                GameBoyJsBridge.applyPalette(activeWebView, pal)
-                            },
-                            showCrtScanlines = showCrtScanlines,
-                            onCrtScanlinesToggled = { showCrtScanlines = it },
-                            onQuickTuneSpoken = { voiceMutation ->
-                                handleSpokenVoice(voiceMutation)
                             }
                         )
                     }
