@@ -1,17 +1,11 @@
 package com.lumi.joy.ui.console
 
 import android.annotation.SuppressLint
-import android.graphics.Bitmap
 import android.view.ViewGroup
 import android.webkit.WebChromeClient
-import android.webkit.WebResourceError
-import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,12 +24,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -49,17 +43,20 @@ import com.lumi.joy.ui.theme.DmgBezel
 import com.lumi.joy.ui.theme.DmgScreenGreen
 
 /**
- * High-fidelity Retro GameBoy Screen View.
- * Encases the sandboxed HTML5/JS runtime inside a physical bezel with authentic battery LED,
- * CRT scanline filter overlay, and live voice transcription speech bubble.
+ * Authentic Full Retro GameBoy Screen View & Bezel.
+ * Mirrors physical Game Boy hardware / standalone emulators with:
+ * - Signature chamfered bezel geometry
+ * - Dual magenta/navy accent stripes
+ * - "DOT MATRIX WITH STEREO SOUND" branding
+ * - Authentic glowing red BATTERY LED
+ * - Recessed LCD lens with inner shadow
+ * - Pure 160:144 pixel grid with CRT scanlines (no overlays, chips, or mic buttons).
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun RetroScreenView(
     activeCartridge: Cartridge?,
     jsBridge: GameBoyJsBridge,
-    voiceTranscript: String,
-    isListening: Boolean,
     showCrtScanlines: Boolean,
     modifier: Modifier = Modifier,
     onWebViewCreated: (WebView) -> Unit = {}
@@ -67,45 +64,52 @@ fun RetroScreenView(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(bottomStart = 36.dp, topStart = 12.dp, topEnd = 12.dp, bottomEnd = 12.dp))
-            .background(DmgBezel)
-            .padding(14.dp),
+            .shadow(12.dp, RoundedCornerShape(bottomStart = 38.dp, topStart = 14.dp, topEnd = 14.dp, bottomEnd = 14.dp))
+            .clip(RoundedCornerShape(bottomStart = 38.dp, topStart = 14.dp, topEnd = 14.dp, bottomEnd = 14.dp))
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(Color(0xFF757380), DmgBezel, Color(0xFF5E5C68))
+                )
+            )
+            .border(2.dp, Color(0xFF484652), RoundedCornerShape(bottomStart = 38.dp, topStart = 14.dp, topEnd = 14.dp, bottomEnd = 14.dp))
+            .padding(top = 10.dp, bottom = 14.dp, start = 14.dp, end = 14.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Bezel Top Header (Lines & DOT MATRIX WITH STEREO SOUND)
+            // Bezel Top Header (Authentic Dual Stripes & DOT MATRIX WITH STEREO SOUND)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                // Dual decorative stripes
-                Box(
-                    modifier = Modifier
-                        .size(width = 24.dp, height = 3.dp)
-                        .background(Color(0xFF8B1D43))
-                )
+                // Left Dual Stripes (Magenta #8B1D43 & Navy #30227B)
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Box(modifier = Modifier.size(width = 28.dp, height = 2.5.dp).background(Color(0xFF8B1D43)))
+                    Box(modifier = Modifier.size(width = 28.dp, height = 2.5.dp).background(Color(0xFF30227B)))
+                }
+
                 Text(
                     text = "DOT MATRIX WITH STEREO SOUND",
-                    color = Color(0xFFC0BCC9),
+                    color = Color(0xFFD6D3DF),
                     fontSize = 7.5.sp,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.5.sp
+                    letterSpacing = 0.6.sp
                 )
-                Box(
-                    modifier = Modifier
-                        .size(width = 24.dp, height = 3.dp)
-                        .background(Color(0xFF30227B))
-                )
+
+                // Right Dual Stripes
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Box(modifier = Modifier.size(width = 28.dp, height = 2.5.dp).background(Color(0xFF8B1D43)))
+                    Box(modifier = Modifier.size(width = 28.dp, height = 2.5.dp).background(Color(0xFF30227B)))
+                }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             // Main Display Screen Area
             Row(
@@ -115,32 +119,46 @@ fun RetroScreenView(
                 // Battery Indicator LED on Left Bezel
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(end = 8.dp)
+                    modifier = Modifier.padding(end = 10.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(8.dp)
+                            .size(10.dp)
                             .clip(CircleShape)
-                            .background(DmgAccentRed)
-                            .shadow(4.dp, CircleShape)
-                    )
+                            .background(Color(0xFF2B1015)) // Recessed LED Well
+                            .padding(1.5.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.radialGradient(
+                                        colors = listOf(Color(0xFFFF4D4D), DmgAccentRed, Color(0xFF800000))
+                                    )
+                                )
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(3.dp))
                     Text(
                         text = "BATTERY",
-                        color = Color(0xFFA09DA8),
+                        color = Color(0xFFC0BCC9),
                         fontSize = 5.5.sp,
                         fontFamily = FontFamily.Monospace,
-                        modifier = Modifier.padding(top = 2.dp)
+                        fontWeight = FontWeight.Bold
                     )
                 }
 
-                // Internal Screen View (160:144 aspect ratio)
+                // Internal Screen View (160:144 Game Boy aspect ratio)
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .aspectRatio(160f / 144f)
-                        .clip(RoundedCornerShape(6.dp))
+                        .shadow(6.dp, RoundedCornerShape(4.dp))
+                        .clip(RoundedCornerShape(4.dp))
                         .background(DmgScreenGreen)
-                        .border(2.dp, Color(0xFF1E1E1E), RoundedCornerShape(6.dp))
+                        .border(2.5.dp, Color(0xFF1E1E22), RoundedCornerShape(4.dp))
                 ) {
                     // Sandboxed WebView Game Runtime
                     AndroidView(
@@ -190,7 +208,7 @@ fun RetroScreenView(
                             val w = size.width
                             for (y in 0 until h.toInt() step 3) {
                                 drawLine(
-                                    color = Color(0x22000000),
+                                    color = Color(0x1F000000),
                                     start = Offset(0f, y.toFloat()),
                                     end = Offset(w, y.toFloat()),
                                     strokeWidth = 1f
@@ -199,14 +217,21 @@ fun RetroScreenView(
                         }
                     }
 
-                    // Live Voice Transcription Comic Bubble
-                    if (voiceTranscript.isNotBlank() || isListening) {
-                        VoiceBubble(
-                            transcript = voiceTranscript,
-                            isListening = isListening,
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(6.dp)
+                    // Inner Glass Lens Reflection Highlight
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val w = size.width
+                        val h = size.height
+                        drawLine(
+                            color = Color(0x1AFFFFFF),
+                            start = Offset(0f, 0f),
+                            end = Offset(w * 0.7f, 0f),
+                            strokeWidth = 2f
+                        )
+                        drawLine(
+                            color = Color(0x12FFFFFF),
+                            start = Offset(0f, 0f),
+                            end = Offset(0f, h * 0.7f),
+                            strokeWidth = 2f
                         )
                     }
                 }
@@ -214,29 +239,3 @@ fun RetroScreenView(
         }
     }
 }
-
-@Composable
-private fun VoiceBubble(
-    transcript: String,
-    isListening: Boolean,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(4.dp))
-            .background(Color(0xE60F380F))
-            .border(1.dp, Color(0xFF9BBC0F), RoundedCornerShape(4.dp))
-            .padding(horizontal = 6.dp, vertical = 4.dp)
-    ) {
-        Text(
-            text = if (transcript.isNotBlank()) "🎙️ \"$transcript\"" else "🎙️ Listening...",
-            color = Color(0xFF9BBC0F),
-            fontSize = 9.sp,
-            fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.Bold,
-            maxLines = 2
-        )
-    }
-}
-

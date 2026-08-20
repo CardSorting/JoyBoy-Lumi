@@ -331,20 +331,13 @@ class MainActivity : ComponentActivity() {
                             activeCartridge = activeCartridge,
                             jsBridge = jsBridge,
                             chassisSkin = chassisSkin,
-                            voiceTranscript = interimTranscript,
-                            isListening = isListening,
-                            audioAmplitude = audioAmplitude,
                             showCrtScanlines = showCrtScanlines,
-                            onToggleMic = { toggleMic() },
                             onButtonEvent = { btn, isDown ->
                                 GameBoyJsBridge.sendButtonEvent(activeWebView, btn, isDown)
                             },
                             onEjectCartridge = {
                                 audioSynth.play(ChiptuneAudioSynthesizer.SoundFx.CARTRIDGE_EJECT)
                                 currentTab = NavigationTab.SHELF
-                            },
-                            onQuickVoiceAction = { quickPrompt ->
-                                handleSpokenVoice(quickPrompt)
                             },
                             onRewindTriggered = {
                                 handleSpokenVoice("rewind 1 step")
